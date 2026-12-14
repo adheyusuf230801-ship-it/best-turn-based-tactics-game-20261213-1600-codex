@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emberfall Banner</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: #111;
+            color: #eee;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            user-select: none;
+        }
+        #game-container {
+            position: relative;
+            width: 1280px;
+            height: 800px;
+            box-shadow: 0 0 50px rgba(0,0,0,0.5);
+            background: #000;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+        }
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        .ui-panel {
+            position: absolute;
+            background: rgba(15, 15, 20, 0.9);
+            border: 2px solid #864;
+            border-radius: 0;
+            padding: 12px;
+            pointer-events: auto;
+            box-shadow: 0 0 10px rgba(0,0,0,0.8), inset 0 0 20px rgba(136, 102, 68, 0.2);
+            clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+        }
+        #turn-order {
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 8px;
+            padding: 5px;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.8), rgba(40,30,20,0.8));
+            border: 2px solid #a84;
+            clip-path: none;
+        }
+        .turn-icon {
+            width: 44px;
+            height: 44px;
+            border: 2px solid #654;
+            background: #1a1a1a;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+        .turn-icon.active { border-color: #fb2; transform: scale(1.15); z-index: 2; box-shadow: 0 0 15px #f72; }
+        .turn-icon.player { border-color: #5af; }
+        .turn-icon.enemy { border-color: #f55; }
+
+        #unit-info {
+            bottom: 20px;
+            left: 20px;
+            width: 250px;
+            min-height: 120px;
+        }
+        #forecast {
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 300px;
+            display: none;
+        }
+        #combat-log {
+            bottom: 20px;
+            right: 20px;
+            width: 280px;
+            height: 150px;
+            font-size: 14px;
+            overflow-y: hidden;
+            display: flex;
+            flex-direction: column-reverse;
+        }
+        #objective {
+            top: 20px;
+            right: 20px;
+            padding: 8px 15px;
+            background: rgba(60, 40, 20, 0.8);
+            border-color: #a72;
+        }
+        #phase-banner {
+            position: absolute;
+            top: 40%;
+            left: 0;
+            width: 100%;
+            text-align: center;
+            font-size: 48px;
+            font-weight: bold;
+            color: #fff;
+            text-shadow: 0 0 20px #000;
+            background: rgba(0,0,0,0.5);
+            padding: 20px 0;
+            display: none;
+            pointer-events: none;
+            z-index: 100;
+        }
+        .bar-outer {
+            width: 100%;
+            height: 10px;
+            background: #333;
+            margin-top: 5px;
+            border: 1px solid #000;
+        }
+        .bar-inner {
+            height: 100%;
+            background: #4c4;
+            width: 100%;
+            transition: width 0.3s;
+        }
+        .bar-inner.enemy { background: #c44; }
+        
+        #buttons {
+            position: absolute;
+            bottom: 180px;
+            left: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        button {
+            padding: 8px 15px;
+            background: #444;
+            color: white;
+            border: 2px solid #666;
+            cursor: pointer;
+            font-weight: bold;
+            text-transform: uppercase;
+            pointer-events: auto;
+        }
+        button:hover { background: #666; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        
+        #screen-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+            pointer-events: auto;
+        }
+        #screen-overlay h1 { font-size: 72px; margin-bottom: 10px; color: #fb2; text-shadow: 0 0 30px #f72; }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="game-canvas" width="1280" height="800"></canvas>
+        <div id="hud">
+            <div id="turn-order" class="ui-panel"></div>
+            <div id="objective" class="ui-panel">
+                <div style="font-size: 12px; color: #aaa;">OBJECTIVE</div>
+                <div id="obj-text">Rout the Ashen Host</div>
+            </div>
+            <div id="unit-info" class="ui-panel">
+                <div id="ui-name" style="font-size: 20px; font-weight: bold;">Select a Unit</div>
+                <div id="ui-class" style="color: #aaa; font-style: italic;">...</div>
+                <div class="bar-outer"><div id="ui-hp-bar" class="bar-inner"></div></div>
+                <div id="ui-hp-text" style="font-size: 12px; text-align: right; margin-bottom: 5px;">0 / 0</div>
+                <div id="ui-stats" style="display: grid; grid-template-columns: 1fr 1fr; font-size: 14px;">
+                    <div>ATK: <span id="ui-atk">-</span></div>
+                    <div>DEF: <span id="ui-def">-</span></div>
+                    <div>MOV: <span id="ui-mov">-</span></div>
+                    <div>RNG: <span id="ui-rng">-</span></div>
+                </div>
+            </div>
+            <div id="forecast" class="ui-panel">
+                <div style="text-align: center; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #555;">FORECAST</div>
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div style="text-align: center; width: 45%;">
+                        <div id="fc-p-name" style="font-weight: bold;">Knight</div>
+                        <div id="fc-p-dmg" style="font-size: 24px; color: #4f4;">12</div>
+                        <div id="fc-p-hit" style="font-size: 14px;">90% Hit</div>
+                    </div>
+                    <div style="font-size: 24px; color: #888;">VS</div>
+                    <div style="text-align: center; width: 45%;">
+                        <div id="fc-e-name" style="font-weight: bold;">Brute</div>
+                        <div id="fc-e-dmg" style="font-size: 24px; color: #f44;">8</div>
+                        <div id="fc-e-hit" style="font-size: 14px;">75% Hit</div>
+                    </div>
+                </div>
+            </div>
+            <div id="combat-log" class="ui-panel"></div>
+            <div id="buttons">
+                <button id="btn-wait">Wait (Enter)</button>
+                <button id="btn-end">End Turn (E)</button>
+            </div>
+            <div id="phase-banner">PLAYER PHASE</div>
+            <div id="screen-overlay">
+                <h1 id="overlay-title">VICTORY</h1>
+                <div id="overlay-stats" style="text-align: center; font-size: 24px; margin-bottom: 30px;">
+                    Turns: 8 | Rank: S
+                </div>
+                <button id="btn-restart" style="font-size: 24px; padding: 15px 40px;">Restart (R)</button>
+            </div>
+        </div>
+    </div>
+    <script type="module" src="src/main.js"></script>
+</body>
+</html>
